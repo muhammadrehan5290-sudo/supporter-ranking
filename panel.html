@@ -3,184 +3,336 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Supporter Ranking - Admin</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Supporter Ranking Studio</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101014;color:#fff;font-family:Segoe UI,Arial;padding:25px}
-main{max-width:850px;margin:auto}
-h1{color:#ffc83d}
-.card{background:#1b1b23;border:1px solid #383843;border-radius:12px;padding:20px;margin:16px 0}
-input{background:#101014;color:white;border:1px solid #444;padding:12px;border-radius:7px;width:100%;margin:6px 0}
-button{background:#ffc83d;color:#17120a;border:0;border-radius:7px;padding:11px 16px;font-weight:bold;cursor:pointer;margin:5px}
-button.delete{background:#e54848;color:white}
-button.secondary{background:#444;color:white}
-.row{display:grid;grid-template-columns:1fr 130px auto;gap:8px;align-items:center;border-bottom:1px solid #393943;padding:9px 0}
-.status{color:#aaa;font-size:13px}
-a{color:#ffc83d}
-@media(max-width:550px){.row{grid-template-columns:1fr 90px}.row button{grid-column:auto}}
+body{margin:0;background:#101014;color:#eee;font-family:Arial,sans-serif;padding:20px}
+.wrap{max-width:1050px;margin:auto}
+h1{color:#ffd477;margin-bottom:5px}
+h2{font-size:18px;color:#ffd477;margin-top:0}
+p{color:#aaa}
+.card{background:#1b1b22;border:1px solid #34343e;border-radius:12px;padding:18px;margin:15px 0}
+input,select,button{padding:11px;border-radius:7px;border:1px solid #454550;background:#111118;color:white;font-size:14px;max-width:100%}
+input[type=color]{height:42px;width:65px;padding:3px}
+input[type=checkbox]{width:18px;height:18px;vertical-align:middle}
+button{background:#9c6b23;border:0;font-weight:bold;cursor:pointer}
+button.secondary{background:#393943}
+button.danger{background:#9b3030}
+button:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:7px}
+.field label{font-size:13px;color:#ccc}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.entry{display:grid;grid-template-columns:1fr 140px auto auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid #333}
+.entry input{width:100%;min-width:0}
+.theme-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:9px}
+.theme{padding:12px;border:2px solid #444;border-radius:8px;text-align:center;cursor:pointer;font-size:13px}
+.theme.active{border-color:#ffd477}
+.swatch{height:22px;border-radius:5px;margin-bottom:7px}
+#app{display:none}
+#status{color:#9fda9f;font-size:13px}
+small{color:#999}
+@media(max-width:550px){body{padding:10px}.entry{grid-template-columns:1fr 100px}.entry button{grid-row:auto}}
 </style>
 </head>
 <body>
-<main>
-<h1>🏆 Supporter Ranking</h1>
-<p class="status" id="status">Connecting...</p>
-
-<section class="card" id="login">
+<div class="wrap">
+<h1>SUPPORTER RANKING STUDIO</h1>
+<p>Manage supporters, themes and OBS overlay appearance.</p>
+<div id="login" class="card">
 <h2>Admin Login</h2>
-<input id="email" type="email" placeholder="Admin email">
-<input id="password" type="password" placeholder="Password">
-<button id="loginBtn">Login</button>
-<p id="loginMsg" class="status"></p>
-</section>
+<div class="grid">
+<div class="field"><label>Email</label><input id="email" type="email" placeholder="Admin email"></div>
+<div class="field"><label>Password</label><input id="password" type="password" placeholder="Password"></div>
+</div>
+<div class="actions"><button id="loginBtn">Login</button></div>
+<p id="loginError"></p>
+</div>
 
-<section class="card" id="dashboard" hidden>
-<h2>Add Supporter</h2>
-<input id="name" placeholder="Supporter name">
-<input id="amount" type="number" placeholder="Amount (PKR)">
-<button id="addBtn">Add Supporter</button>
-
-<h2>Supporters List</h2>
-<div id="list">Loading...</div>
-
-<p><b>Total support:</b> <span id="total">0</span> PKR</p>
+<div id="app">
+<div class="card">
+<div class="actions" style="justify-content:space-between">
+<div id="status">Connected</div>
 <button class="secondary" id="logoutBtn">Logout</button>
-</section>
+</div>
+</div>
 
-<section class="card">
-<h3>OBS Overlay</h3>
-<p>Use this URL as your OBS Browser Source after publishing GitHub Pages:</p>
-<a id="overlayLink" href="overlay.html">overlay.html</a>
-</section>
-</main>
+<div class="card">
+<h2>1. Supporter Management</h2>
+<div class="grid">
+<div class="field"><label>Supporter name</label><input id="newName" placeholder="Supporter name"></div>
+<div class="field"><label>Amount</label><input id="newAmount" type="number" min="0" placeholder="Amount"></div>
+</div>
+<div class="actions"><button id="addBtn">+ Add Supporter</button></div>
+<div id="supporterList"></div>
+<div class="actions">
+<button class="secondary" id="exportJson">Download JSON Backup</button>
+<button class="secondary" id="exportCsv">Export CSV</button>
+<button class="secondary" id="importBtn">Import JSON Backup</button>
+<input id="importFile" type="file" accept=".json,application/json" hidden>
+</div>
+</div>
+
+<div class="card">
+<h2>2. Seven Preset Themes</h2>
+<div class="theme-grid" id="themes">
+<div class="theme" data-theme="gold"><div class="swatch" style="background:#ffbd3c"></div>Gold</div>
+<div class="theme" data-theme="ice"><div class="swatch" style="background:#55d9ff"></div>Ice Blue</div>
+<div class="theme" data-theme="purple"><div class="swatch" style="background:#bd80ff"></div>Purple</div>
+<div class="theme" data-theme="crimson"><div class="swatch" style="background:#ff5268"></div>Crimson</div>
+<div class="theme" data-theme="emerald"><div class="swatch" style="background:#42d69a"></div>Emerald</div>
+<div class="theme" data-theme="sunset"><div class="swatch" style="background:#ff874e"></div>Sunset</div>
+<div class="theme" data-theme="mono"><div class="swatch" style="background:#cccccc"></div>Mono</div>
+</div>
+</div>
+
+<div class="card">
+<h2>3. Custom Color Editor</h2>
+<div class="grid">
+<div class="field"><label>Accent / Rank Color</label><input type="color" id="accent"></div>
+<div class="field"><label>Highlight / Amount Color</label><input type="color" id="highlightColor"></div>
+<div class="field"><label>Header Color 1</label><input type="color" id="header1"></div>
+<div class="field"><label>Header Color 2</label><input type="color" id="header2"></div>
+<div class="field"><label>Header Color 3</label><input type="color" id="header3"></div>
+<div class="field"><label>Header Text Color</label><input type="color" id="headerText"></div>
+<div class="field"><label>Board Background Color</label><input type="color" id="boardBg"></div>
+<div class="field"><label>Editor Panel Color</label><input type="color" id="panelBg"></div>
+<div class="field"><label>Main Text Color</label><input type="color" id="mainText"></div>
+</div>
+</div>
+
+<div class="card">
+<h2>4. Heading and Display</h2>
+<div class="grid">
+<div class="field"><label>Heading</label><input id="heading" maxlength="45"></div>
+<div class="field"><label>Subtitle</label><input id="subtitle" maxlength="80"></div>
+<div class="field"><label>Show supporters</label>
+<select id="topN">
+<option value="3">Top 3</option><option value="5">Top 5</option>
+<option value="10">Top 10</option><option value="15">Top 15</option>
+<option value="all">All supporters</option>
+</select></div>
+<div class="field"><label>Currency</label><input id="currency" maxlength="8" placeholder="PKR"></div>
+<div class="field"><label>Number format</label>
+<select id="numberFormat"><option value="full">Full number (15,000)</option><option value="compact">Compact (15K)</option></select></div>
+<div class="field"><label>Font</label>
+<select id="font"><option value="Arial">Arial</option><option value="Verdana">Verdana</option><option value="Trebuchet MS">Trebuchet MS</option><option value="Georgia">Georgia</option><option value="Tahoma">Tahoma</option></select></div>
+</div>
+</div>
+
+<div class="card">
+<h2>5. Goal and Progress</h2>
+<div class="grid">
+<div class="field"><label>Support goal amount</label><input type="number" id="goal" min="0"></div>
+<div class="field"><label>Progress bar</label><label><input type="checkbox" id="progress"> Show progress bar</label></div>
+<div class="field"><label>Total support</label><label><input type="checkbox" id="showTotal"> Show total support</label></div>
+</div>
+</div>
+
+<div class="card">
+<h2>6. Size, Spacing and Style</h2>
+<div class="grid">
+<div class="field"><label>Overlay width (px)</label><input type="number" id="width" min="200" max="1000"></div>
+<div class="field"><label>Font size (px)</label><input type="number" id="fontSize" min="10" max="40"></div>
+<div class="field"><label>Gap between supporters (px)</label><input type="number" id="gap" min="0" max="40"></div>
+<div class="field"><label>Background opacity (%)</label><input type="number" id="opacity" min="0" max="100"></div>
+<div class="field"><label>Corner roundness (px)</label><input type="number" id="radius" min="0" max="40"></div>
+</div>
+<div class="grid" style="margin-top:15px">
+<div class="field"><label><input type="checkbox" id="animation"> Animated entrance</label></div>
+<div class="field"><label><input type="checkbox" id="glow"> Glow effect</label></div>
+<div class="field"><label><input type="checkbox" id="highlight"> Highlight top supporter</label></div>
+<div class="field"><label><input type="checkbox" id="separators"> Show separators</label></div>
+</div>
+</div>
+
+<div class="card">
+<h2>7. Save and Apply</h2>
+<p>Settings are shared with your OBS overlay through Firebase.</p>
+<div class="actions"><button id="saveSettings">Save All Settings</button><button class="secondary" id="resetSettings">Reset Settings</button></div>
+<p id="saveStatus"></p>
+</div>
+</div>
+</div>
 
 <script type="module">
 import {auth,db} from "./firebase-config.js";
-
-import {
- signInWithEmailAndPassword,
- onAuthStateChanged,
- signOut
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-
-import {
- ref,onValue,set,update,remove,push
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import {signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {ref,onValue,set,update,remove,push} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 const ADMIN_UID="VUbY4TRFSuZi3dxRPBU82apoLzm2";
-const dataRef=ref(db,"supporterRanking/supporters");
+const supportersRef=ref(db,"supporterRanking/supporters");
+const settingsRef=ref(db,"supporterRanking/settings");
 
-const $=id=>document.getElementById(id);
-
-let supporters={};
-let editing={};
-
-function status(t){$("status").textContent=t}
-
-$("loginBtn").onclick=async()=>{
- try{
-  $("loginMsg").textContent="Signing in...";
-  await signInWithEmailAndPassword(
-   auth,$("email").value.trim(),$("password").value
-  );
-  $("loginMsg").textContent="";
- }catch(e){
-  $("loginMsg").textContent=e.message;
- }
+const defaults={
+ theme:"gold",accent:"#ffbd3c",highlightColor:"#ffe49a",
+ header1:"#ffbd3c",header2:"#ffe49a",header3:"#a87928",
+ headerText:"#ffffff",boardBg:"#080706",panelBg:"#17130f",
+ mainText:"#ffffff",heading:"TOP SUPPORTERS",
+ subtitle:"Thank you for the support!",topN:"5",
+ currency:"PKR",numberFormat:"full",font:"Arial",goal:0,
+ progress:false,showTotal:true,width:420,fontSize:17,
+ gap:9,opacity:88,radius:10,animation:true,
+ glow:true,highlight:true,separators:false
 };
 
-onAuthStateChanged(auth,user=>{
- if(user && user.uid===ADMIN_UID){
-  $("login").hidden=true;
-  $("dashboard").hidden=false;
-  status("Connected · Admin authenticated");
-  startSync();
- }else{
-  $("login").hidden=false;
-  $("dashboard").hidden=true;
-  if(user){
-   status("Unauthorized account");
-   signOut(auth);
-  }else status("Please login");
- }
-});
+let currentSettings={...defaults};
+let supporterData={};
 
-function startSync(){
- onValue(dataRef,snap=>{
-  supporters=snap.val()||{};
-  render();
-  status("Firebase connected · Live sync active");
- },error=>{
-  status("READ ERROR: "+error.message);
+const $=id=>document.getElementById(id);
+const fields=["accent","highlightColor","header1","header2","header3","headerText","boardBg","panelBg","mainText","heading","subtitle","topN","currency","numberFormat","font","goal","progress","showTotal","width","fontSize","gap","opacity","radius","animation","glow","highlight","separators"];
+
+function readForm(){
+ const result={theme:currentSettings.theme||"gold"};
+ fields.forEach(key=>{
+  const el=$(key);
+  if(el.type==="checkbox") result[key]=el.checked;
+  else if(el.type==="number") result[key]=Number(el.value)||0;
+  else result[key]=el.value;
+ });
+ return result;
+}
+
+function fillForm(s){
+ currentSettings={...defaults,...s};
+ fields.forEach(key=>{
+  const el=$(key);
+  if(el.type==="checkbox") el.checked=!!currentSettings[key];
+  else el.value=currentSettings[key]??defaults[key]??"";
+ });
+ document.querySelectorAll(".theme").forEach(el=>{
+  el.classList.toggle("active",el.dataset.theme===currentSettings.theme);
  });
 }
 
-function render(){
- const entries=Object.entries(supporters).sort(
-  (a,b)=>(Number(b[1].amount)||0)-(Number(a[1].amount)||0)
- );
- $("total").textContent=entries.reduce(
-  (sum,[id,p])=>sum+(Number(p.amount)||0),0
- ).toLocaleString("en-US");
-
- $("list").innerHTML=entries.map(([id,p])=>`
- <div class="row">
- <input data-name="${id}" value="${escapeHTML(p.name||"")}">
- <input data-amount="${id}" type="number" value="${Number(p.amount)||0}">
- <button data-save="${id}">Save</button>
- <button class="delete" data-delete="${id}">Delete</button>
- </div>
- `).join("")||"No supporters added yet.";
-}
-
-function escapeHTML(s){
- return String(s).replace(/[&<>"']/g,c=>({
- "&":"&amp;","<":"&lt;",">":"&gt;",
- '"':"&quot;","'":"&#39;"
- })[c]);
-}
-
-$("addBtn").onclick=async()=>{
- const name=$("name").value.trim();
- const amount=Number($("amount").value);
-
- if(!name||!Number.isFinite(amount)||amount<0){
-  alert("Enter a valid name and amount");
-  return;
- }
-
- try{
-  const item=push(dataRef);
-  await set(item,{name,amount});
-  $("name").value="";
-  $("amount").value="";
- }catch(e){alert("WRITE FAILED: "+e.message)}
+const themes={
+ gold:{accent:"#ffbd3c",highlightColor:"#ffe49a",header1:"#ffbd3c",header2:"#ffe49a",header3:"#a87928",headerText:"#ffffff",boardBg:"#080706",panelBg:"#17130f",mainText:"#ffffff"},
+ ice:{accent:"#55d9ff",highlightColor:"#b9f2ff",header1:"#55d9ff",header2:"#d5f8ff",header3:"#167baf",headerText:"#ffffff",boardBg:"#07121a",panelBg:"#0d2634",mainText:"#ffffff"},
+ purple:{accent:"#bd80ff",highlightColor:"#e6caff",header1:"#bd80ff",header2:"#e6caff",header3:"#6733a5",headerText:"#ffffff",boardBg:"#10091a",panelBg:"#241333",mainText:"#ffffff"},
+ crimson:{accent:"#ff5268",highlightColor:"#ffb0b9",header1:"#ff5268",header2:"#ffc0c7",header3:"#9c1831",headerText:"#ffffff",boardBg:"#19080c",panelBg:"#321018",mainText:"#ffffff"},
+ emerald:{accent:"#42d69a",highlightColor:"#b1ffe0",header1:"#42d69a",header2:"#b1ffe0",header3:"#147c55",headerText:"#ffffff",boardBg:"#06140f",panelBg:"#10281e",mainText:"#ffffff"},
+ sunset:{accent:"#ff874e",highlightColor:"#ffd0a5",header1:"#ff874e",header2:"#ffd0a5",header3:"#ad4228",headerText:"#ffffff",boardBg:"#1b0c08",panelBg:"#35180f",mainText:"#ffffff"},
+ mono:{accent:"#cccccc",highlightColor:"#ffffff",header1:"#eeeeee",header2:"#ffffff",header3:"#777777",headerText:"#111111",boardBg:"#080808",panelBg:"#202020",mainText:"#ffffff"}
 };
 
-$("list").onclick=async e=>{
- const saveId=e.target.dataset.save;
- const deleteId=e.target.dataset.delete;
+document.querySelectorAll(".theme").forEach(el=>{
+ el.addEventListener("click",()=>{
+  const name=el.dataset.theme;
+  currentSettings.theme=name;
+  fillForm({...readForm(),...themes[name],theme:name});
+ });
+});
 
- try{
-  if(saveId){
-   const name=document.querySelector(`[data-name="${saveId}"]`).value.trim();
-   const amount=Number(document.querySelector(`[data-amount="${saveId}"]`).value);
-   if(!name||!Number.isFinite(amount)||amount<0){
-    alert("Invalid supporter details");
-    return;
-   }
-   await update(ref(db,"supporterRanking/supporters/"+saveId),{name,amount});
-  }
-
-  if(deleteId){
-   if(confirm("Delete this supporter?")){
-    await remove(ref(db,"supporterRanking/supporters/"+deleteId));
-   }
-  }
- }catch(e){alert("UPDATE FAILED: "+e.message)}
+$("loginBtn").onclick=async()=>{
+ $("loginError").textContent="";
+ try{await signInWithEmailAndPassword(auth,$("email").value,$("password").value)}
+ catch(e){$("loginError").textContent=e.message}
 };
 
 $("logoutBtn").onclick=()=>signOut(auth);
+
+onAuthStateChanged(auth,user=>{
+ if(!user){$("login").style.display="block";$("app").style.display="none";return}
+ if(user.uid!==ADMIN_UID){
+  $("loginError").textContent="This account is not authorized as the admin.";
+  signOut(auth);return;
+ }
+ $("login").style.display="none";
+ $("app").style.display="block";
+ $("status").textContent="Connected as admin";
+});
+
+onValue(supportersRef,snap=>{
+ supporterData=snap.val()||{};
+ renderSupporters();
+});
+
+function renderSupporters(){
+ const host=$("supporterList");
+ host.innerHTML="";
+ const sorted=Object.entries(supporterData).sort((a,b)=>(Number(b[1].amount)||0)-(Number(a[1].amount)||0));
+ sorted.forEach(([id,item])=>{
+  const row=document.createElement("div");
+  row.className="entry";
+  const name=document.createElement("input");
+  name.value=item.name||"";
+  name.placeholder="Supporter name";
+  const amount=document.createElement("input");
+  amount.type="number";amount.min="0";amount.value=Number(item.amount)||0;
+  const save=document.createElement("button");save.textContent="Save";
+  save.onclick=async()=>{
+   await update(ref(db,"supporterRanking/supporters/"+id),{name:name.value.trim(),amount:Number(amount.value)||0});
+   $("status").textContent="Supporter saved";
+  };
+  const del=document.createElement("button");del.textContent="Delete";del.className="danger";
+  del.onclick=async()=>{
+   if(confirm("Delete "+(item.name||"this supporter")+"?")) await remove(ref(db,"supporterRanking/supporters/"+id));
+  };
+  row.append(name,amount,save,del);host.append(row);
+ });
+}
+
+$("addBtn").onclick=async()=>{
+ const name=$("newName").value.trim();
+ const amount=Number($("newAmount").value);
+ if(!name||!Number.isFinite(amount)||amount<0){alert("Enter a supporter name and valid amount.");return}
+ await push(supportersRef,{name,amount});
+ $("newName").value="";$("newAmount").value="";
+};
+
+$("saveSettings").onclick=async()=>{
+ try{
+  const settings=readForm();
+  await set(settingsRef,settings);
+  currentSettings=settings;
+  $("saveStatus").textContent="Settings saved successfully!";
+ }catch(e){$("saveStatus").textContent="Save failed: "+e.message}
+};
+
+$("resetSettings").onclick=()=>{
+ if(confirm("Reset all design settings to defaults?")) fillForm(defaults);
+};
+
+onValue(settingsRef,snap=>{
+ const saved=snap.val();
+ if(saved) fillForm(saved);
+ else fillForm(defaults);
+});
+
+$("exportJson").onclick=()=>{
+ const file={supporters:supporterData,settings:currentSettings};
+ downloadFile("supporter-ranking-backup.json",JSON.stringify(file,null,2),"application/json");
+};
+
+$("exportCsv").onclick=()=>{
+ const rows=[["Name","Amount"],...Object.values(supporterData).map(x=>[x.name||"",x.amount||0])];
+ const csv=rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(",")).join("\n");
+ downloadFile("supporters.csv",csv,"text/csv");
+};
+
+function downloadFile(name,data,type){
+ const a=document.createElement("a");
+ const url=URL.createObjectURL(new Blob([data],{type}));
+ a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);
+}
+
+$("importBtn").onclick=()=>$("importFile").click();
+$("importFile").onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+  const data=JSON.parse(await file.text());
+  if(data.supporters){
+   if(!confirm("Replace the current supporter list with this backup?"))return;
+   await set(supportersRef,data.supporters);
+  }
+  if(data.settings) await set(settingsRef,data.settings);
+  alert("Backup imported.");
+ }catch(err){alert("Could not import backup: "+err.message)}
+ e.target.value="";
+};
+
+fillForm(defaults);
 </script>
 </body>
 </html>
