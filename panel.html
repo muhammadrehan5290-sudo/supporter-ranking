@@ -1,0 +1,186 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supporter Ranking - Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101014;color:#fff;font-family:Segoe UI,Arial;padding:25px}
+main{max-width:850px;margin:auto}
+h1{color:#ffc83d}
+.card{background:#1b1b23;border:1px solid #383843;border-radius:12px;padding:20px;margin:16px 0}
+input{background:#101014;color:white;border:1px solid #444;padding:12px;border-radius:7px;width:100%;margin:6px 0}
+button{background:#ffc83d;color:#17120a;border:0;border-radius:7px;padding:11px 16px;font-weight:bold;cursor:pointer;margin:5px}
+button.delete{background:#e54848;color:white}
+button.secondary{background:#444;color:white}
+.row{display:grid;grid-template-columns:1fr 130px auto;gap:8px;align-items:center;border-bottom:1px solid #393943;padding:9px 0}
+.status{color:#aaa;font-size:13px}
+a{color:#ffc83d}
+@media(max-width:550px){.row{grid-template-columns:1fr 90px}.row button{grid-column:auto}}
+</style>
+</head>
+<body>
+<main>
+<h1>🏆 Supporter Ranking</h1>
+<p class="status" id="status">Connecting...</p>
+
+<section class="card" id="login">
+<h2>Admin Login</h2>
+<input id="email" type="email" placeholder="Admin email">
+<input id="password" type="password" placeholder="Password">
+<button id="loginBtn">Login</button>
+<p id="loginMsg" class="status"></p>
+</section>
+
+<section class="card" id="dashboard" hidden>
+<h2>Add Supporter</h2>
+<input id="name" placeholder="Supporter name">
+<input id="amount" type="number" placeholder="Amount (PKR)">
+<button id="addBtn">Add Supporter</button>
+
+<h2>Supporters List</h2>
+<div id="list">Loading...</div>
+
+<p><b>Total support:</b> <span id="total">0</span> PKR</p>
+<button class="secondary" id="logoutBtn">Logout</button>
+</section>
+
+<section class="card">
+<h3>OBS Overlay</h3>
+<p>Use this URL as your OBS Browser Source after publishing GitHub Pages:</p>
+<a id="overlayLink" href="overlay.html">overlay.html</a>
+</section>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase-config.js";
+
+import {
+ signInWithEmailAndPassword,
+ onAuthStateChanged,
+ signOut
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+import {
+ ref,onValue,set,update,remove,push
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const ADMIN_UID="VUbY4TRFSuZi3dxRPBU82apoLzm2";
+const dataRef=ref(db,"supporterRanking/supporters");
+
+const $=id=>document.getElementById(id);
+
+let supporters={};
+let editing={};
+
+function status(t){$("status").textContent=t}
+
+$("loginBtn").onclick=async()=>{
+ try{
+  $("loginMsg").textContent="Signing in...";
+  await signInWithEmailAndPassword(
+   auth,$("email").value.trim(),$("password").value
+  );
+  $("loginMsg").textContent="";
+ }catch(e){
+  $("loginMsg").textContent=e.message;
+ }
+};
+
+onAuthStateChanged(auth,user=>{
+ if(user && user.uid===ADMIN_UID){
+  $("login").hidden=true;
+  $("dashboard").hidden=false;
+  status("Connected · Admin authenticated");
+  startSync();
+ }else{
+  $("login").hidden=false;
+  $("dashboard").hidden=true;
+  if(user){
+   status("Unauthorized account");
+   signOut(auth);
+  }else status("Please login");
+ }
+});
+
+function startSync(){
+ onValue(dataRef,snap=>{
+  supporters=snap.val()||{};
+  render();
+  status("Firebase connected · Live sync active");
+ },error=>{
+  status("READ ERROR: "+error.message);
+ });
+}
+
+function render(){
+ const entries=Object.entries(supporters).sort(
+  (a,b)=>(Number(b[1].amount)||0)-(Number(a[1].amount)||0)
+ );
+ $("total").textContent=entries.reduce(
+  (sum,[id,p])=>sum+(Number(p.amount)||0),0
+ ).toLocaleString("en-US");
+
+ $("list").innerHTML=entries.map(([id,p])=>`
+ <div class="row">
+ <input data-name="${id}" value="${escapeHTML(p.name||"")}">
+ <input data-amount="${id}" type="number" value="${Number(p.amount)||0}">
+ <button data-save="${id}">Save</button>
+ <button class="delete" data-delete="${id}">Delete</button>
+ </div>
+ `).join("")||"No supporters added yet.";
+}
+
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",
+ '"':"&quot;","'":"&#39;"
+ })[c]);
+}
+
+$("addBtn").onclick=async()=>{
+ const name=$("name").value.trim();
+ const amount=Number($("amount").value);
+
+ if(!name||!Number.isFinite(amount)||amount<0){
+  alert("Enter a valid name and amount");
+  return;
+ }
+
+ try{
+  const item=push(dataRef);
+  await set(item,{name,amount});
+  $("name").value="";
+  $("amount").value="";
+ }catch(e){alert("WRITE FAILED: "+e.message)}
+};
+
+$("list").onclick=async e=>{
+ const saveId=e.target.dataset.save;
+ const deleteId=e.target.dataset.delete;
+
+ try{
+  if(saveId){
+   const name=document.querySelector(`[data-name="${saveId}"]`).value.trim();
+   const amount=Number(document.querySelector(`[data-amount="${saveId}"]`).value);
+   if(!name||!Number.isFinite(amount)||amount<0){
+    alert("Invalid supporter details");
+    return;
+   }
+   await update(ref(db,"supporterRanking/supporters/"+saveId),{name,amount});
+  }
+
+  if(deleteId){
+   if(confirm("Delete this supporter?")){
+    await remove(ref(db,"supporterRanking/supporters/"+deleteId));
+   }
+  }
+ }catch(e){alert("UPDATE FAILED: "+e.message)}
+};
+
+$("logoutBtn").onclick=()=>signOut(auth);
+</script>
+</body>
+</html>
