@@ -1,1 +1,86 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Supporter Ranking Overlay</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;min-height:100%;background:transparent!important}
+body{font-family:Arial,sans-serif;color:#fff;padding:18px}
+#board{width:420px;max-width:100%;margin:auto}
+.header{text-align:center;margin-bottom:18px}
+h1{font-size:30px;letter-spacing:3px;color:#ffcf65;margin:0;text-shadow:0 0 14px #d58b22}
+.subtitle{font-size:12px;letter-spacing:2px;color:#ddd;margin-top:7px}
+#list{display:flex;flex-direction:column;gap:9px}
+.item{display:flex;align-items:center;gap:12px;padding:12px 15px;border:1px solid #b78a42;border-radius:10px;background:linear-gradient(100deg,rgba(20,15,9,.88),rgba(55,37,16,.78));box-shadow:0 0 12px #b77c2833;animation:appear .6s ease both}
+.rank{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:#b78332;color:#fff;font-weight:bold;flex-shrink:0}
+.name{font-weight:bold;font-size:17px;flex:1;overflow-wrap:anywhere}
+.amount{font-size:16px;font-weight:bold;color:#ffd477;white-space:nowrap}
+.item:nth-child(1) .rank{background:linear-gradient(135deg,#fff0a6,#d69b25);color:#38230a}
+.item:nth-child(2) .rank{background:linear-gradient(135deg,#eee,#888);color:#222}
+.item:nth-child(3) .rank{background:linear-gradient(135deg,#e9b17b,#985326)}
+.footer{text-align:center;margin-top:14px;color:#eacb91;font-size:12px;letter-spacing:2px}
+#status{font-size:11px;color:#aaa;text-align:center;margin-top:10px}
+@keyframes appear{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+<div id="board">
+  <div class="header">
+    <h1>TOP SUPPORTERS</h1>
+    <div class="subtitle">THANK YOU FOR THE SUPPORT!</div>
+  </div>
+  <div id="list"></div>
+  <div class="footer">YOUR SUPPORT MEANS EVERYTHING</div>
+  <div id="status">Connecting...</div>
+</div>
+
+<script type="module">
+import {db} from "./firebase-config.js";
+import {ref,onValue} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const list=document.getElementById("list");
+const status=document.getElementById("status");
+
+onValue(ref(db,"supporterRanking/supporters"),snapshot=>{
+  const data=snapshot.val()||{};
+  const supporters=Object.entries(data)
+    .map(([id,item])=>({id,name:item.name||"Anonymous",amount:Number(item.amount)||0}))
+    .sort((a,b)=>b.amount-a.amount);
+
+  list.innerHTML="";
+
+  supporters.forEach((person,index)=>{
+    const row=document.createElement("div");
+    row.className="item";
+
+    const rank=document.createElement("div");
+    rank.className="rank";
+    rank.textContent=index+1;
+
+    const name=document.createElement("div");
+    name.className="name";
+    name.textContent=person.name;
+
+    const amount=document.createElement("div");
+    amount.className="amount";
+    amount.textContent="PKR "+person.amount.toLocaleString("en-US");
+
+    row.append(rank,name,amount);
+    list.appendChild(row);
+  });
+
+  if(!supporters.length){
+    list.textContent="No supporters added yet";
+  }
+
+  status.textContent="LIVE • UPDATED AUTOMATICALLY";
+},error=>{
+  status.textContent="DATABASE ERROR: "+error.message;
+});
+</script>
+</body>
+</html>
+
