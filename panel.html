@@ -162,8 +162,7 @@ import {signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www
 import {ref,onValue,set,update,remove,push} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 const ADMIN_UID="VUbY4TRFSuZi3dxRPBU82apoLzm2";
-const supportersRef=ref(db,"supporterRanking/supporters");
-const settingsRef=ref(db,"supporterRanking/settings");
+let supportersRef, settingsRef;
 
 const defaults={
  theme:"gold",accent:"#ffbd3c",highlightColor:"#ffe49a",
@@ -234,7 +233,7 @@ $("logoutBtn").onclick=()=>signOut(auth);
 
 onAuthStateChanged(auth,user=>{
  if(!user){$("login").style.display="block";$("app").style.display="none";return}
- }
+
  $("login").style.display="none";
  $("app").style.display="block";
  $("status").textContent="Connected as admin";
