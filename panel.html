@@ -265,10 +265,6 @@ onAuthStateChanged(auth,user=>{
  });
 });
 
-onValue(supportersRef,snap=>{
- supporterData=snap.val()||{};
- renderSupporters();
-});
 
 function renderSupporters(){
  const host=$("supporterList");
