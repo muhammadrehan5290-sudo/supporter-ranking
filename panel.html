@@ -231,12 +231,38 @@ $("loginBtn").onclick=async()=>{
 
 $("logoutBtn").onclick=()=>signOut(auth);
 
+let unsubscribeSupporters=null;
+let unsubscribeSettings=null;
+
 onAuthStateChanged(auth,user=>{
- if(!user){$("login").style.display="block";$("app").style.display="none";return}
+ if(!user){
+  if(unsubscribeSupporters) unsubscribeSupporters();
+  if(unsubscribeSettings) unsubscribeSettings();
+  $("login").style.display="block";
+  $("app").style.display="none";
+  return;
+ }
+
+ supportersRef=ref(db,"streamers/"+user.uid+"/supporters");
+ settingsRef=ref(db,"streamers/"+user.uid+"/settings");
 
  $("login").style.display="none";
  $("app").style.display="block";
- $("status").textContent="Connected as admin";
+ $("status").textContent="Connected to personal account";
+
+ if(unsubscribeSupporters) unsubscribeSupporters();
+ if(unsubscribeSettings) unsubscribeSettings();
+
+ unsubscribeSupporters=onValue(supportersRef,snap=>{
+  supporterData=snap.val()||{};
+  renderSupporters();
+ });
+
+ unsubscribeSettings=onValue(settingsRef,snap=>{
+  const saved=snap.val();
+  if(saved) fillForm(saved);
+  else fillForm(defaults);
+ });
 });
 
 onValue(supportersRef,snap=>{
