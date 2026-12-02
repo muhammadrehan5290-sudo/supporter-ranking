@@ -258,11 +258,7 @@ onAuthStateChanged(auth,user=>{
   renderSupporters();
  });
 
- unsubscribeSettings=onValue(settingsRef,snap=>{
-  const saved=snap.val();
-  if(saved) fillForm(saved);
-  else fillForm(defaults);
- });
+
 });
 
 
@@ -280,7 +276,7 @@ function renderSupporters(){
   amount.type="number";amount.min="0";amount.value=Number(item.amount)||0;
   const save=document.createElement("button");save.textContent="Save";
   save.onclick=async()=>{
-   await update(ref(db,"supporterRanking/supporters/"+id),{name:name.value.trim(),amount:Number(amount.value)||0});
+   await update(ref(db,"streamers/"+auth.currentUser.uid+"/supporters/"+id),{name:name.value.trim(),amount:Number(amount.value)||0});
    $("status").textContent="Supporter saved";
   };
   const del=document.createElement("button");del.textContent="Delete";del.className="danger";
