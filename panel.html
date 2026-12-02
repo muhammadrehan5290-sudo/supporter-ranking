@@ -33,17 +33,18 @@ button:disabled{opacity:.5}
 #app{display:none}
 #status{color:#9fda9f;font-size:13px}
 small{color:#999}
-@media(max-width:550px){body{padding:10px}.entry{grid-template-columns:1fr 100px}.entry button{grid-row:auto}}
+@media(max-width:550px){body{padding:10px}.entry{grid-template-columns:1fr 100px}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <h1>SUPPORTER RANKING STUDIO</h1>
 <p>Manage supporters, themes and OBS overlay appearance.</p>
+
 <div id="login" class="card">
-<h2>Admin Login</h2>
+<h2>Streamer Login</h2>
 <div class="grid">
-<div class="field"><label>Email</label><input id="email" type="email" placeholder="Admin email"></div>
+<div class="field"><label>Email</label><input id="email" type="email" placeholder="Email"></div>
 <div class="field"><label>Password</label><input id="password" type="password" placeholder="Password"></div>
 </div>
 <div class="actions"><button id="loginBtn">Login</button></div>
@@ -149,8 +150,11 @@ small{color:#999}
 
 <div class="card">
 <h2>7. Save and Apply</h2>
-<p>Settings are shared with your OBS overlay through Firebase.</p>
-<div class="actions"><button id="saveSettings">Save All Settings</button><button class="secondary" id="resetSettings">Reset Settings</button></div>
+<p>Settings are saved separately for your account.</p>
+<div class="actions">
+<button id="saveSettings">Save All Settings</button>
+<button class="secondary" id="resetSettings">Reset Settings</button>
+</div>
 <p id="saveStatus"></p>
 </div>
 </div>
@@ -158,11 +162,17 @@ small{color:#999}
 
 <script type="module">
 import {auth,db} from "./firebase-config.js";
-import {signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {ref,onValue,set,update,remove,push} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import {
+ signInWithEmailAndPassword,onAuthStateChanged,signOut
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+ ref,onValue,set,update,remove,push
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-const ADMIN_UID="VUbY4TRFSuZi3dxRPBU82apoLzm2";
-let supportersRef, settingsRef;
+let supportersRef=null;
+let settingsRef=null;
+let unsubscribeSupporters=null;
+let unsubscribeSettings=null;
 
 const defaults={
  theme:"gold",accent:"#ffbd3c",highlightColor:"#ffe49a",
@@ -180,7 +190,14 @@ let currentSettings={...defaults};
 let supporterData={};
 
 const $=id=>document.getElementById(id);
-const fields=["accent","highlightColor","header1","header2","header3","headerText","boardBg","panelBg","mainText","heading","subtitle","topN","currency","numberFormat","font","goal","progress","showTotal","width","fontSize","gap","opacity","radius","animation","glow","highlight","separators"];
+
+const fields=[
+ "accent","highlightColor","header1","header2","header3",
+ "headerText","boardBg","panelBg","mainText","heading",
+ "subtitle","topN","currency","numberFormat","font","goal",
+ "progress","showTotal","width","fontSize","gap","opacity",
+ "radius","animation","glow","highlight","separators"
+];
 
 function readForm(){
  const result={theme:currentSettings.theme||"gold"};
@@ -225,19 +242,31 @@ document.querySelectorAll(".theme").forEach(el=>{
 
 $("loginBtn").onclick=async()=>{
  $("loginError").textContent="";
- try{await signInWithEmailAndPassword(auth,$("email").value,$("password").value)}
- catch(e){$("loginError").textContent=e.message}
+ try{
+  await signInWithEmailAndPassword(
+   auth,$("email").value.trim(),$("password").value
+  );
+ }catch(e){
+  $("loginError").textContent=e.message;
+ }
 };
 
 $("logoutBtn").onclick=()=>signOut(auth);
 
-let unsubscribeSupporters=null;
-let unsubscribeSettings=null;
-
 onAuthStateChanged(auth,user=>{
+ if(unsubscribeSupporters){
+  unsubscribeSupporters();
+  unsubscribeSupporters=null;
+ }
+ if(unsubscribeSettings){
+  unsubscribeSettings();
+  unsubscribeSettings=null;
+ }
+
  if(!user){
-  if(unsubscribeSupporters) unsubscribeSupporters();
-  if(unsubscribeSettings) unsubscribeSettings();
+  supportersRef=null;
+  settingsRef=null;
+  supporterData={};
   $("login").style.display="block";
   $("app").style.display="none";
   return;
@@ -250,99 +279,171 @@ onAuthStateChanged(auth,user=>{
  $("app").style.display="block";
  $("status").textContent="Connected to personal account";
 
- if(unsubscribeSupporters) unsubscribeSupporters();
- if(unsubscribeSettings) unsubscribeSettings();
-
  unsubscribeSupporters=onValue(supportersRef,snap=>{
   supporterData=snap.val()||{};
   renderSupporters();
+ },error=>{
+  $("status").textContent="Supporter read error: "+error.message;
  });
 
-
+ unsubscribeSettings=onValue(settingsRef,snap=>{
+  const saved=snap.val();
+  if(saved) fillForm(saved);
+  else fillForm(defaults);
+ },error=>{
+  $("saveStatus").textContent="Settings read error: "+error.message;
+ });
 });
-
 
 function renderSupporters(){
  const host=$("supporterList");
  host.innerHTML="";
- const sorted=Object.entries(supporterData).sort((a,b)=>(Number(b[1].amount)||0)-(Number(a[1].amount)||0));
+
+ const sorted=Object.entries(supporterData).sort(
+  (a,b)=>(Number(b[1].amount)||0)-(Number(a[1].amount)||0)
+ );
+
  sorted.forEach(([id,item])=>{
   const row=document.createElement("div");
   row.className="entry";
+
   const name=document.createElement("input");
   name.value=item.name||"";
   name.placeholder="Supporter name";
+
   const amount=document.createElement("input");
-  amount.type="number";amount.min="0";amount.value=Number(item.amount)||0;
-  const save=document.createElement("button");save.textContent="Save";
+  amount.type="number";
+  amount.min="0";
+  amount.value=Number(item.amount)||0;
+
+  const save=document.createElement("button");
+  save.textContent="Save";
   save.onclick=async()=>{
-   await update(ref(db,"streamers/"+auth.currentUser.uid+"/supporters/"+id),{name:name.value.trim(),amount:Number(amount.value)||0});
-   $("status").textContent="Supporter saved";
+   if(!auth.currentUser)return;
+   try{
+    await update(
+     ref(db,"streamers/"+auth.currentUser.uid+"/supporters/"+id),
+     {name:name.value.trim(),amount:Number(amount.value)||0}
+    );
+    $("status").textContent="Supporter saved";
+   }catch(e){
+    $("status").textContent="Save failed: "+e.message;
+   }
   };
-  const del=document.createElement("button");del.textContent="Delete";del.className="danger";
+
+  const del=document.createElement("button");
+  del.textContent="Delete";
+  del.className="danger";
   del.onclick=async()=>{
-   if(confirm("Delete "+(item.name||"this supporter")+"?")) await remove(ref(db,"supporterRanking/supporters/"+id));
+   if(!auth.currentUser)return;
+   if(confirm("Delete "+(item.name||"this supporter")+"?")){
+    try{
+     await remove(
+      ref(db,"streamers/"+auth.currentUser.uid+"/supporters/"+id)
+     );
+    }catch(e){
+     $("status").textContent="Delete failed: "+e.message;
+    }
+   }
   };
-  row.append(name,amount,save,del);host.append(row);
+
+  row.append(name,amount,save,del);
+  host.append(row);
  });
 }
 
 $("addBtn").onclick=async()=>{
+ if(!auth.currentUser||!supportersRef)return;
+
  const name=$("newName").value.trim();
  const amount=Number($("newAmount").value);
- if(!name||!Number.isFinite(amount)||amount<0){alert("Enter a supporter name and valid amount.");return}
- await push(supportersRef,{name,amount});
- $("newName").value="";$("newAmount").value="";
+
+ if(!name||!Number.isFinite(amount)||amount<0){
+  alert("Enter a supporter name and valid amount.");
+  return;
+ }
+
+ try{
+  await push(supportersRef,{name,amount});
+  $("newName").value="";
+  $("newAmount").value="";
+ }catch(e){
+  alert("Could not add supporter: "+e.message);
+ }
 };
 
 $("saveSettings").onclick=async()=>{
+ if(!auth.currentUser||!settingsRef)return;
+
  try{
   const settings=readForm();
   await set(settingsRef,settings);
   currentSettings=settings;
   $("saveStatus").textContent="Settings saved successfully!";
- }catch(e){$("saveStatus").textContent="Save failed: "+e.message}
+ }catch(e){
+  $("saveStatus").textContent="Save failed: "+e.message;
+ }
 };
 
 $("resetSettings").onclick=()=>{
- if(confirm("Reset all design settings to defaults?")) fillForm(defaults);
+ if(confirm("Reset all design settings to defaults?")){
+  fillForm(defaults);
+ }
 };
-
-onValue(settingsRef,snap=>{
- const saved=snap.val();
- if(saved) fillForm(saved);
- else fillForm(defaults);
-});
 
 $("exportJson").onclick=()=>{
  const file={supporters:supporterData,settings:currentSettings};
- downloadFile("supporter-ranking-backup.json",JSON.stringify(file,null,2),"application/json");
+ downloadFile(
+  "supporter-ranking-backup.json",
+  JSON.stringify(file,null,2),
+  "application/json"
+ );
 };
 
 $("exportCsv").onclick=()=>{
- const rows=[["Name","Amount"],...Object.values(supporterData).map(x=>[x.name||"",x.amount||0])];
- const csv=rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(",")).join("\n");
+ const rows=[
+  ["Name","Amount"],
+  ...Object.values(supporterData).map(x=>[x.name||"",x.amount||0])
+ ];
+ const csv=rows.map(r=>
+  r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(",")
+ ).join("\n");
+
  downloadFile("supporters.csv",csv,"text/csv");
 };
 
 function downloadFile(name,data,type){
  const a=document.createElement("a");
  const url=URL.createObjectURL(new Blob([data],{type}));
- a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);
+ a.href=url;
+ a.download=name;
+ a.click();
+ URL.revokeObjectURL(url);
 }
 
 $("importBtn").onclick=()=>$("importFile").click();
+
 $("importFile").onchange=async e=>{
- const file=e.target.files[0];if(!file)return;
+ const file=e.target.files[0];
+ if(!file)return;
+
  try{
   const data=JSON.parse(await file.text());
+
   if(data.supporters){
    if(!confirm("Replace the current supporter list with this backup?"))return;
    await set(supportersRef,data.supporters);
   }
-  if(data.settings) await set(settingsRef,data.settings);
+
+  if(data.settings){
+   await set(settingsRef,data.settings);
+  }
+
   alert("Backup imported.");
- }catch(err){alert("Could not import backup: "+err.message)}
+ }catch(err){
+  alert("Could not import backup: "+err.message);
+ }
+
  e.target.value="";
 };
 
