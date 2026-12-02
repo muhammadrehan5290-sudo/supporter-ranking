@@ -234,9 +234,6 @@ $("logoutBtn").onclick=()=>signOut(auth);
 
 onAuthStateChanged(auth,user=>{
  if(!user){$("login").style.display="block";$("app").style.display="none";return}
- if(user.uid!==ADMIN_UID){
-  $("loginError").textContent="This account is not authorized as the admin.";
-  signOut(auth);return;
  }
  $("login").style.display="none";
  $("app").style.display="block";
